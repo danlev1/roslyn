@@ -168,7 +168,13 @@ namespace Microsoft.NET.Sdk.Razor.SourceGenerators
                 .WithTrackingName("DiscoverySyntaxTrees")
                 .Collect();
 
-            var compilationForDiscovery = compilation.Combine(discoverySyntaxTrees);
+            // Wrap the pair in a reference type. Tuples containing an ImmutableArray are value types, so every
+            // distinct tuple shape flowing through the incremental pipeline needs its own JIT-compiled copy of
+            // the node/table generics. Keeping the discovery inputs as a reference type lets the combines below
+            // reuse instantiations that other stages of this generator already use.
+            var compilationForDiscovery = discoverySyntaxTrees
+                .Combine(compilation)
+                .Select(static (pair, _) => new DiscoveryCompilation(pair.Right, pair.Left));
 
             // fastDiscovery: tag helpers in the standard compilation, which -- once the split decls are
             // added via pre-compilation output -- already contains every splittable component. It only runs
@@ -181,17 +187,18 @@ namespace Microsoft.NET.Sdk.Razor.SourceGenerators
                 .Combine(fallbackDeclTrees)
                 .WithLambdaComparer(static (a, b) =>
                 {
-                    var (((oldCompilation, oldSyntaxTrees), oldOptions), oldFallbackTrees) = a;
-                    var (((newCompilation, newSyntaxTrees), newOptions), newFallbackTrees) = b;
+                    var ((oldDiscovery, oldOptions), oldFallbackTrees) = a;
+                    var ((newDiscovery, newOptions), newFallbackTrees) = b;
 
                     return oldOptions == newOptions &&
                         oldFallbackTrees.SequenceEqual(newFallbackTrees) &&
                         (!oldFallbackTrees.IsDefaultOrEmpty ||
-                            AreCompilationsEquivalentForTagHelperDiscovery(oldCompilation, newCompilation, oldSyntaxTrees, newSyntaxTrees));
+                            AreCompilationsEquivalentForTagHelperDiscovery(oldDiscovery, newDiscovery));
                 })
                 .Select(static (pair, cancellationToken) =>
                 {
-                    var (((compilation, _), _), fallbackTrees) = pair;
+                    var ((discovery, _), fallbackTrees) = pair;
+                    var compilation = discovery.Compilation;
 
                     if (!fallbackTrees.IsDefaultOrEmpty)
                     {
@@ -218,16 +225,17 @@ namespace Microsoft.NET.Sdk.Razor.SourceGenerators
                 .Combine(compilationForDiscovery)
                 .WithLambdaComparer(static (a, b) =>
                 {
-                    var (oldFallbackTrees, (oldCompilation, oldSyntaxTrees)) = a;
-                    var (newFallbackTrees, (newCompilation, newSyntaxTrees)) = b;
+                    var (oldFallbackTrees, oldDiscovery) = a;
+                    var (newFallbackTrees, newDiscovery) = b;
 
                     return oldFallbackTrees.SequenceEqual(newFallbackTrees) &&
                         (oldFallbackTrees.IsDefaultOrEmpty ||
-                            AreCompilationsEquivalentForTagHelperDiscovery(oldCompilation, newCompilation, oldSyntaxTrees, newSyntaxTrees));
+                            AreCompilationsEquivalentForTagHelperDiscovery(oldDiscovery, newDiscovery));
                 })
                 .Select(static (pair, cancellationToken) =>
                 {
-                    var (fallbackTrees, (compilation, _)) = pair;
+                    var (fallbackTrees, discovery) = pair;
+                    var compilation = discovery.Compilation;
 
                     if (fallbackTrees.IsDefaultOrEmpty)
                     {

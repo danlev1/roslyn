@@ -22,12 +22,22 @@ namespace Microsoft.NET.Sdk.Razor.SourceGenerators
     {
         private const int MaxSyntaxTreeDepthForTagHelperDiscovery = 256;
 
-        private static bool AreCompilationsEquivalentForTagHelperDiscovery(
-            Compilation oldCompilation,
-            Compilation newCompilation,
-            ImmutableArray<SyntaxTree> oldSyntaxTrees,
-            ImmutableArray<SyntaxTree> newSyntaxTrees)
+        private sealed class DiscoveryCompilation(Compilation compilation, ImmutableArray<SyntaxTree> syntaxTrees)
         {
+            public Compilation Compilation { get; } = compilation;
+            public ImmutableArray<SyntaxTree> SyntaxTrees { get; } = syntaxTrees;
+        }
+
+        private static bool AreCompilationsEquivalentForTagHelperDiscovery(DiscoveryCompilation oldDiscovery, DiscoveryCompilation newDiscovery)
+        {
+            if (ReferenceEquals(oldDiscovery, newDiscovery))
+            {
+                return true;
+            }
+
+            var oldCompilation = oldDiscovery.Compilation;
+            var newCompilation = newDiscovery.Compilation;
+
             if (ReferenceEquals(oldCompilation, newCompilation))
             {
                 return true;
@@ -43,7 +53,7 @@ namespace Microsoft.NET.Sdk.Razor.SourceGenerators
             }
 
             // The tree stage keeps the previous instance when an edit doesn't affect discovery.
-            return oldSyntaxTrees.SequenceEqual(newSyntaxTrees);
+            return oldDiscovery.SyntaxTrees.SequenceEqual(newDiscovery.SyntaxTrees);
         }
 
         private static bool AreSyntaxTreesEquivalentForTagHelperDiscovery(SyntaxTree? oldTree, SyntaxTree? newTree)
