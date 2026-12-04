@@ -64,14 +64,14 @@ Other entry points: `dotnet run --file eng/generate-compiler-code.cs` (regenerat
 
 ## Code Style
 
-- 4-space indent for code; 2-space for project/XML/JSON. Never tabs. UTF-8-BOM, final newline for new `*.cs`/`*.vb` files.
+- 4-space indent for code; 2-space for project/XML/JSON. No tabs outside intentional formatting-test literals. UTF-8-BOM, final newline for new `*.cs`/`*.vb` files.
 - **Preserve each existing file's BOM state when editing.** Many editing tools silently drop the UTF-8 BOM on rewrite; keep it on files that have one (most `*.cs`/`*.vb` and many `*.csproj`/`*.vbproj`) and do not add one to files that lack it. Check with `git diff` (a first-line change showing only a leading `U+FEFF` is a BOM change). CI does not enforce this for hand-written sources.
-- **Blank lines must be completely empty** (no spaces/tabs); no trailing whitespace — both are hard lint failures.
+- **Blank lines must be completely empty** (no spaces/tabs); no trailing whitespace — both are hard lint failures. Intentional whitespace in formatting-test literals is an exception; see the [Razor formatting-test rules](instructions/Razor.instructions.md#formatting-tests).
 - Comments describe current code and its rationale; don't narrate a previous implementation or how code used to work. Put history in commit messages or PR descriptions.
 - Private fields `_camelCase`; namespaces `Microsoft.CodeAnalysis.[Language].[Area]`.
 - Always thread `CancellationToken` through async operations. (Null-checking style is layer-specific — see the area's instruction file: `Contract.ThrowIfNull` in IDE, `Debug.Assert` in the compiler.)
 - Language services are exported **per-language** (`[ExportLanguageService(..., LanguageNames.CSharp), Shared]`), never shared across C#/VB.
-- No `TODO`/`TODO2` comments — track follow-ups as linked GitHub issues in code; existing `TODO2`s are only a frozen enforcement baseline. No `PROTOTYPE` comments in PRs to `main`.
+- No `TODO`/`TODO2` comments — track follow-ups as linked GitHub issues in code. The CI correctness check rejects `TODO2` in checked-in files, subject to its exclusions. No `PROTOTYPE` comments in PRs to `main`.
 - Update `PublicAPI.Unshipped.txt` for public API changes. Never hand-edit generated code or `eng/common`.
 - It is acceptable to have async methods with no awaits. CS1998 is not active for this repository.
 
